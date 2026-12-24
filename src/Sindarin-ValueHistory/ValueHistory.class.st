@@ -76,7 +76,7 @@ ValueHistory >> firstSet [
 	"The recorded write that first gave the field a value other than nil. Nil if there is none, which is also the answer when the field already had a value before the recording. For one field only."
 
 	self checkOneField.
-	(writes notEmpty and: [ writes first oldValue notNil ]) ifTrue: [
+	(writes isNotEmpty and: [ writes first oldValue notNil ]) ifTrue: [
 		^ nil ].
 	^ writes detect: [ :each | each newValue notNil ] ifNone: [ nil ]
 ]

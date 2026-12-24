@@ -20,7 +20,7 @@ ValueHistoryTrackedCollection class >> canTrack: anObject [
 	^ (anObject isKindOf: HashedCollection) and: [
 		  (anObject instVarNamed: 'array') class == Array and: [
 			  (anObject isKindOf: MethodDictionary) not and: [
-				  (anObject isKindOf: SystemDictionary) not ] ] ]
+				  (anObject isKindOf: SystemEnvironment) not ] ] ]
 ]
 
 { #category : 'instance creation' }
