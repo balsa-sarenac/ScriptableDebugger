@@ -26,7 +26,7 @@ ValueHistoryContentsTest >> assert: aBlock behavesAsUnrecordedOn: aCollection [
 	self assert: tracked equals: plain.
 	self assert: tracked class equals: plain class.
 	self deny: tracked isReadOnlyObject.
-	self assert: self history contentChanges notEmpty
+	self assert: self history contentChanges isNotEmpty
 ]
 
 { #category : 'helpers' }
@@ -307,6 +307,21 @@ ValueHistoryContentsTest >> testUntrackedCollectionMakesTheHistoryIncomplete [
 	recorder recordDuring: [ cart addItem: 1 ].
 	self assertEmpty: self history contentChanges.
 	self deny: self history isComplete
+]
+
+{ #category : 'tests' }
+ValueHistoryContentsTest >> testWriterInAnInstrumentedBlock [
+
+	| siteText |
+	cart items: OrderedCollection new.
+	recorder start.
+	cart fillAndNoteFrom: #( 1 ).
+	siteText := self history contentChanges first site sourceCode.
+	recorder stop.
+	self assert: siteText equals: 'items add: each'.
+	self
+		assert: self history contentChanges first site sourceCode
+		equals: siteText
 ]
 
 { #category : 'tests' }

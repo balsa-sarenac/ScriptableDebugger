@@ -21,7 +21,18 @@ ValueHistoryCallSite class >> context: aContext [
 { #category : 'converting' }
 ValueHistoryCallSite >> asValueHistoryWriteSite [
 
-	^ ValueHistoryWriteSite fromNode: (code sourceNodeForPC: pc)
+	^ ValueHistoryWriteSite fromNode: self node
+]
+
+{ #category : 'private' }
+ValueHistoryCallSite >> node [
+	"Once a link change has recompiled the method, only the map that Reflectivity saved in the old code fits my pc"
+
+	^ (code method
+		   propertyAt: code bcToASTCacheKey asSymbol
+		   ifAbsent: [ nil ])
+		  ifNil: [ code sourceNodeForPC: pc ]
+		  ifNotNil: [ :map | map nodeForPC: pc ]
 ]
 
 { #category : 'initialization' }

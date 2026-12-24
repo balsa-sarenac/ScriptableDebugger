@@ -26,6 +26,15 @@ ValueHistoryTestCart >> fillFrom: aCollection [
 	aCollection do: [ :each | items add: each ]
 ]
 
+{ #category : 'operations' }
+ValueHistoryTestCart >> fillAndNoteFrom: aCollection [
+	"The block also writes a recorded field, so recording it changes its bytecode"
+
+	aCollection do: [ :each |
+		note := each.
+		items add: each ]
+]
+
 { #category : 'accessing' }
 ValueHistoryTestCart >> items [
 
