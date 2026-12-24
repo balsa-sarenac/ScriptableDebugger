@@ -49,7 +49,7 @@ The history then also has every change made to a collection while the field held
 
 It covers `Array`, `OrderedCollection`, `Set`, `Dictionary` and their subclasses that store elements in the same way. If the field held another kind of collection, such as a `Bag`, `isComplete` answers false. Strings are not followed.
 
-The recorder makes these collections read-only, so that the VM reports each write, and then does the write itself. This costs much more per change than recording an assignment. While recording, `isReadOnlyObject` answers true for them and `become:` fails.
+The recorder makes these collections read-only, so that the VM reports each write, and then does the write itself. This costs much more per change than recording an assignment. While recording, `isReadOnlyObject` answers true for them, `become:` fails, and a write to them through `MirrorPrimitives` raises an exception.
 
 ## How it records
 
