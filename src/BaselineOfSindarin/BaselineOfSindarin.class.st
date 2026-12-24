@@ -13,13 +13,9 @@ BaselineOfSindarin >> baseline: spec [
 		spec
 			package: 'Sindarin';
 			package: 'Sindarin-Tests';
-			package: 'Sindarin-Experiments';
-			package: 'Sindarin-ValueHistory';
-			package: 'Sindarin-ValueHistory-Tests'
-			with: [ spec requires: #( 'Sindarin-ValueHistory' ) ] ].
+			package: 'Sindarin-Experiments' ].
 
 	spec
 		group: 'default' with: #( 'Sindarin' 'Sindarin-Tests' );
-		group: 'experiments' with: #( 'default' 'Sindarin-Experiments' );
-		group: 'valueHistory' with: #( 'Sindarin-ValueHistory' 'Sindarin-ValueHistory-Tests' )
+		group: 'experiments' with: #( 'default' 'Sindarin-Experiments' )
 ]

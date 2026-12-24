@@ -2,13 +2,13 @@
 
 `ValueHistoryRecorder` records writes to instance variables, so you can ask an object when a value changed, from what to what, and which line of code did it.
 
-It lives in the package `Sindarin-ValueHistory`. It is independent of the rest of Sindarin and is not part of the default load group:
+It lives in the package `Sindarin-ValueHistory`. It does not depend on the rest of Sindarin and has its own baseline:
 
 ```Smalltalk
 Metacello new
-    baseline: 'Sindarin';
+    baseline: 'SindarinValueHistory';
     repository: 'tonel:///path/to/ScriptableDebugger/src';
-    load: 'valueHistory'
+    load
 ```
 
 ## Use
@@ -37,6 +37,8 @@ Write numbers order all writes of one recorder, across objects and fields.
 
 - **Ordinary instance variables** get a MetaLink before every assignment while the recorder runs. The class definition does not change.
 - **`ValueHistorySlot`** is for a variable you want ready to record at any time: `#balance => ValueHistorySlot`. It also catches reflective writes through the slot.
+
+A slot costs something on every write even when no recorder runs, so prefer MetaLinks for variables you only record now and then.
 
 Both write to one bounded log. It keeps the last 65,536 writes unless you set `capacity:`, and holds the objects strongly until `clear`.
 
