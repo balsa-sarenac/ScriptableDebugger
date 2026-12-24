@@ -129,6 +129,32 @@ ValueHistoryRecorderTest >> testFieldsAreKeptApart [
 ]
 
 { #category : 'tests' }
+ValueHistoryRecorderTest >> testFirstSet [
+
+	recorder recordClass: self accountClass.
+	recorder recordDuring: [
+		account := self accountClass new.
+		account balance: 5 ].
+	self
+		assert:
+		(recorder historyOf: account field: #balance) firstSet site selector
+		equals: #initialize.
+	self assert:
+		(recorder historyOf: account field: #owner) firstSet isNil
+]
+
+{ #category : 'tests' }
+ValueHistoryRecorderTest >> testFirstSetIsUnknownWhenSetBeforeTheRecording [
+
+	recorder recordClass: self accountClass.
+	recorder recordDuring: [
+		account balance: nil.
+		account balance: 5 ].
+	self assert:
+		(recorder historyOf: account field: #balance) firstSet isNil
+]
+
+{ #category : 'tests' }
 ValueHistoryRecorderTest >> testHierarchyScopeAndClassRedefinition [
 
 	| parent child object |

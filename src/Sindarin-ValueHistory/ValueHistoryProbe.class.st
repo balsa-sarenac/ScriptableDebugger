@@ -11,7 +11,8 @@ Class {
 	#instVars : [
 		'slot',
 		'log',
-		'link'
+		'link',
+		'contents'
 	],
 	#category : 'Sindarin-ValueHistory',
 	#package : 'Sindarin-ValueHistory'
@@ -29,6 +30,12 @@ ValueHistoryProbe class >> canRecord: aSlot [
 ValueHistoryProbe class >> on: aSlot log: aLog [
 
 	^ self new setSlot: aSlot log: aLog
+]
+
+{ #category : 'accessing' }
+ValueHistoryProbe >> contents: aContentTracker [
+
+	contents := aContentTracker
 ]
 
 { #category : 'testing' }
@@ -72,6 +79,15 @@ ValueHistoryProbe >> slot [
 ]
 
 { #category : 'installing' }
+ValueHistoryProbe >> trackExistingContents [
+	"Track what the field holds now in every instance"
+
+	({ slot owningClass } , slot owningClass allSubclasses) do: [ :class |
+		class allInstances do: [ :each |
+			contents track: (slot read: each) ] ]
+]
+
+{ #category : 'installing' }
 ValueHistoryProbe >> uninstall [
 
 	(slot isKindOf: ValueHistorySlot) ifTrue: [ ^ slot detach: self ].
@@ -82,6 +98,7 @@ ValueHistoryProbe >> uninstall [
 { #category : 'recording' }
 ValueHistoryProbe >> write: aValue to: anObject site: aSite [
 
+	contents ifNotNil: [ contents track: aValue ].
 	log
 		add: anObject
 		field: slot name

@@ -49,6 +49,18 @@ ValueHistoryLog >> add: anObject field: aSymbol old: oldValue new: newValue site
 	buffer at: i + 5 put: aSite
 ]
 
+{ #category : 'recording' }
+ValueHistoryLog >> addContentChange: anOperation of: aCollection site: aSite [
+	"Such an entry has no field; the operation is in the place of the old value"
+
+	self
+		add: aCollection
+		field: nil
+		old: anOperation
+		new: nil
+		site: aSite
+]
+
 { #category : 'accessing' }
 ValueHistoryLog >> capacity [
 
@@ -62,6 +74,24 @@ ValueHistoryLog >> clear [
 	buffer := Array new: buffer size
 ]
 
+{ #category : 'queries' }
+ValueHistoryLog >> contentChangesFor: anObject field: aSymbol holding: aValue [
+	"The changes inside each collection while it was the value of the field. The field held aValue before the first kept write to it."
+
+	| held changes |
+	held := aValue.
+	changes := OrderedCollection new.
+	self entriesDo: [ :sequence :object :field :old :new :site |
+		(object == anObject and: [ field == aSymbol ]) ifTrue: [ held := new ].
+		(field isNil and: [ object == held ]) ifTrue: [
+			changes add: (ValueHistoryContentChange
+					 sequence: sequence
+					 field: aSymbol
+					 operation: old
+					 site: site) ] ].
+	^ changes asArray
+]
+
 { #category : 'accessing' }
 ValueHistoryLog >> count [
 	"All writes recorded since I was created or cleared, dropped ones included"
@@ -73,6 +103,25 @@ ValueHistoryLog >> count [
 ValueHistoryLog >> droppedCount [
 
 	^ count - self capacity max: 0
+]
+
+{ #category : 'queries' }
+ValueHistoryLog >> entriesDo: aBlock [
+	"Evaluate aBlock with the sequence number and the five parts of each kept entry, oldest first. I read a copy, because recording may go on meanwhile."
+
+	| snapshot last |
+	last := count.
+	snapshot := buffer shallowCopy.
+	(last - self capacity max: 0) to: last - 1 do: [ :sequence |
+		| i |
+		i := (sequence bitAnd: mask) * self class entrySize.
+		aBlock valueWithArguments: {
+				(sequence + 1).
+				(snapshot at: i + 1).
+				(snapshot at: i + 2).
+				(snapshot at: i + 3).
+				(snapshot at: i + 4).
+				(snapshot at: i + 5) } ]
 ]
 
 { #category : 'initialization' }
@@ -91,23 +140,18 @@ ValueHistoryLog >> initializeCapacity: anInteger [
 
 { #category : 'queries' }
 ValueHistoryLog >> writesTo: anObject field: aSymbol [
-	"The kept writes, oldest first. A nil field means all fields. I search a copy, because recording may go on meanwhile."
+	"The kept writes, oldest first"
 
-	| snapshot last writes |
-	last := count.
-	snapshot := buffer shallowCopy.
+	| writes |
 	writes := OrderedCollection new.
-	(last - self capacity max: 0) to: last - 1 do: [ :sequence |
-		| i |
-		i := (sequence bitAnd: mask) * self class entrySize.
-		((snapshot at: i + 1) == anObject and: [
-			 aSymbol isNil or: [ (snapshot at: i + 2) == aSymbol ] ]) ifTrue: [
+	self entriesDo: [ :sequence :object :field :old :new :site |
+		(object == anObject and: [ field == aSymbol ]) ifTrue: [
 			writes add: (ValueHistoryWrite
-					 sequence: sequence + 1
-					 object: anObject
-					 field: (snapshot at: i + 2)
-					 old: (snapshot at: i + 3)
-					 new: (snapshot at: i + 4)
-					 site: (snapshot at: i + 5)) ] ].
+					 sequence: sequence
+					 object: object
+					 field: field
+					 old: old
+					 new: new
+					 site: site) ] ].
 	^ writes asArray
 ]

@@ -1,0 +1,32 @@
+"
+I am a call in a method, known only by its place in the bytecode. That is cheap to record. The source is looked up when somebody asks for it.
+"
+Class {
+	#name : 'ValueHistoryCallSite',
+	#superclass : 'Object',
+	#instVars : [
+		'code',
+		'pc'
+	],
+	#category : 'Sindarin-ValueHistory',
+	#package : 'Sindarin-ValueHistory'
+}
+
+{ #category : 'instance creation' }
+ValueHistoryCallSite class >> context: aContext [
+
+	^ self new setCode: aContext compiledCode pc: aContext executedPC
+]
+
+{ #category : 'converting' }
+ValueHistoryCallSite >> asValueHistoryWriteSite [
+
+	^ ValueHistoryWriteSite fromNode: (code sourceNodeForPC: pc)
+]
+
+{ #category : 'initialization' }
+ValueHistoryCallSite >> setCode: aCompiledCode pc: anInteger [
+
+	code := aCompiledCode.
+	pc := anInteger
+]
