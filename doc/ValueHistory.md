@@ -49,7 +49,34 @@ The history then also has every change made to a collection while the field held
 
 It covers `Array`, `OrderedCollection`, `Set`, `Dictionary` and their subclasses that store elements in the same way. If the field held another kind of collection, such as a `Bag`, `isComplete` answers false. Strings are not followed.
 
-The recorder makes these collections read-only, so that the VM reports each write, and then does the write itself. This costs much more per change than recording an assignment. While recording, `isReadOnlyObject` answers true for them, `become:` fails, and a write to them through `MirrorPrimitives` raises an exception.
+The recorder makes these collections read-only, so that the VM reports each write, and then does the write itself. While recording, `isReadOnlyObject` answers true for them, `become:` fails, and a write to them through `MirrorPrimitives` raises an exception.
+
+The most common messages, such as `add:`, `removeFirst` and `at:put:`, do not have to be stopped. While the recorder runs, it puts a fast version in front of 11 kernel methods (see `ValueHistoryFastPath`), which records the message and makes the change itself. `stop` puts the kernel methods back. The fast version is not used if the kernel method is not the one it was written for, or if a subclass overrides a method that it relies on. The change is then recorded the slower way, with the same result. If you save the image while recording, the methods are saved with it, as the MetaLinks are.
+
+A message that writes many times, such as `sort:` or `remove:`, is stopped only at its first writes. At the third one the recorder makes the collection writable until the message ends, and then protects it again. It does so with an `ensure:` context that it inserts below the message on the stack, so it also works when the message ends with an exception, a return from a block or the termination of the process. During that time:
+
+- changes that a block given to the message makes to the same collection count as part of the message;
+- changes that another process makes to the same collection are missed.
+
+### What it costs
+
+Microseconds per operation, on an Intel i7-4702MQ with Pharo 15 and VM 12.0.8. `benchmarks/valuehistory.st` measures them.
+
+| Operation | Unrecorded | Recorded |
+| --- | --- | --- |
+| assignment, contents not recorded | 0.003 | 0.025 |
+| assignment | 0.003 | 0.035 |
+| `OrderedCollection add:` | 0.02 | 0.38 |
+| `Array at:put:` | 0.02 | 0.42 |
+| `Dictionary at:put:`, new key | 0.27 | 1.1 |
+| `remove:` in the middle of 1,000 | 4 | 16 |
+| `sort:` of 1,000 | 160 | 165 |
+
+More than half of the time for `add:` goes into finding out who sent it: Pharo has to turn two stack frames into objects, and to translate the position in the machine code into one in the bytecode.
+
+While contents are recorded, the 11 methods first check whether the collection is a recorded one, also for all other collections. An `add:` to a list that is not recorded takes 0.037 microseconds instead of 0.021. Compiling 3,000 methods took 2% longer.
+
+An entry in the log takes 64 bytes, and 48 more for a change made by `add:`.
 
 ## How it records
 

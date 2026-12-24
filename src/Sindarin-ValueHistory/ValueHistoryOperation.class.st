@@ -5,12 +5,11 @@ Class {
 	#name : 'ValueHistoryOperation',
 	#superclass : 'Object',
 	#instVars : [
-		'selector',
+		'code',
 		'arguments',
 		'replacedValue',
 		'sizeBefore',
-		'sizeAfter',
-		'context'
+		'sizeAfter'
 	],
 	#category : 'Sindarin-ValueHistory',
 	#package : 'Sindarin-ValueHistory'
@@ -19,7 +18,16 @@ Class {
 { #category : 'instance creation' }
 ValueHistoryOperation class >> context: aContext size: anInteger [
 
-	^ self new setContext: aContext size: anInteger
+	^ self basicNew setContext: aContext size: anInteger
+]
+
+{ #category : 'instance creation' }
+ValueHistoryOperation class >> from: anOperationOrArray [
+	"The fast paths log only an array: selector, replaced value, size before, size after, and the arguments"
+
+	^ anOperationOrArray class == Array
+		  ifTrue: [ self basicNew setArray: anOperationOrArray ]
+		  ifFalse: [ anOperationOrArray ]
 ]
 
 { #category : 'accessing' }
@@ -28,23 +36,11 @@ ValueHistoryOperation >> arguments [
 	^ arguments
 ]
 
-{ #category : 'initialization' }
-ValueHistoryOperation >> finish [
-	"Let go of the stack"
-
-	context := nil
-]
-
-{ #category : 'testing' }
-ValueHistoryOperation >> isIn: aContext [
-	"One message can write to the collection many times"
-
-	^ context == aContext
-]
-
 { #category : 'printing' }
 ValueHistoryOperation >> printOn: aStream [
 
+	| selector |
+	selector := self selector.
 	arguments
 		ifEmpty: [ aStream nextPutAll: selector ]
 		ifNotEmpty: [
@@ -94,15 +90,33 @@ ValueHistoryOperation >> replacedValue: anObject [
 { #category : 'accessing' }
 ValueHistoryOperation >> selector [
 
-	^ selector
+	^ code isSymbol
+		  ifTrue: [ code ]
+		  ifFalse: [ code method selector ]
+]
+
+{ #category : 'initialization' }
+ValueHistoryOperation >> setArray: anArray [
+
+	code := anArray at: 1.
+	replacedValue := anArray at: 2.
+	sizeBefore := anArray at: 3.
+	sizeAfter := anArray at: 4.
+	arguments := anArray allButFirst: 4
 ]
 
 { #category : 'initialization' }
 ValueHistoryOperation >> setContext: aContext size: anInteger [
 
-	context := aContext.
-	selector := aContext compiledCode method selector.
-	arguments := aContext arguments.
+	| count |
+	code := aContext compiledCode.
+	count := aContext numArgs.
+	count = 0
+		ifTrue: [ arguments := #(  ) ]
+		ifFalse: [
+			arguments := Array new: count.
+			1 to: count do: [ :i |
+				arguments at: i put: (aContext basicAt: i) ] ].
 	sizeBefore := anInteger.
 	sizeAfter := anInteger
 ]

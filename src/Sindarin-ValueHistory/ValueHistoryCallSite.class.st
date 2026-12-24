@@ -13,9 +13,12 @@ Class {
 }
 
 { #category : 'instance creation' }
-ValueHistoryCallSite class >> context: aContext [
+ValueHistoryCallSite class >> code: aCompiledCode pc: anInteger [
+	"The pc is the one to continue at after the call"
 
-	^ self new setCode: aContext compiledCode pc: aContext executedPC
+	^ self new
+		  setCode: aCompiledCode
+		  pc: (anInteger - 1 max: aCompiledCode initialPC)
 ]
 
 { #category : 'converting' }

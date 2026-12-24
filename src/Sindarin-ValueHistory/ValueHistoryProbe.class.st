@@ -47,12 +47,18 @@ ValueHistoryProbe >> covers: anObject field: aSymbol [
 
 { #category : 'installing' }
 ValueHistoryProbe >> install [
+	"The link calls the log itself, or the content tracker, with as few sends as possible. The old value is read by a variable node, which compiles to one bytecode."
 
 	(slot isKindOf: ValueHistorySlot) ifTrue: [ ^ slot attach: self ].
 	link := MetaLink new
-		        metaObject: self;
-		        selector: #write:to:site:;
-		        arguments: #( newValue object node );
+		        metaObject: (contents ifNil: [ log ]);
+		        selector: #add:field:old:new:site:;
+		        arguments: {
+			        #object.
+			        (OCLiteralNode value: slot name).
+			        (OCVariableNode named: slot name).
+			        #newValue.
+			        #node };
 		        control: #before;
 		        yourself.
 	slot owningClass link: link toVariableNamed: slot name option: #write

@@ -153,7 +153,7 @@ ValueHistoryRecorder >> recordClass: aClass [
 
 { #category : 'recording' }
 ValueHistoryRecorder >> recordContents [
-	"Also record changes inside the collections that the recorded fields hold. This is much slower for each such change, see ValueHistoryContentTracker."
+	"Also record changes inside the collections that the recorded fields hold. Each such change costs a few microseconds, see ValueHistoryContentTracker."
 
 	self checkNotRecording.
 	contents ifNil: [ contents := ValueHistoryContentTracker new ]
