@@ -1,9 +1,9 @@
 "
 I catch the writes to one instance variable and add them to the log.
 
-For an ordinary instance variable I install a MetaLink before every assignment to it, in its class and all subclasses. For a ValueHistorySlot I attach to the slot, which calls me on every write.
+For an ordinary instance variable I install a MetaLink before every assignment to it, in its class and all subclasses. The link calls the log, or the content tracker, directly. For a ValueHistorySlot I attach to the slot, which calls me on every write.
 
-I am called just before the store, so I can still read the old value. A write that then fails, because the object is read-only, is recorded too.
+The call comes just before the store, so the old value can still be read. A write that then fails, because the object is read-only, is recorded too.
 "
 Class {
 	#name : 'ValueHistoryProbe',
