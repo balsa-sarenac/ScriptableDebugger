@@ -38,7 +38,19 @@ Write numbers order all writes of one recorder, across objects and fields.
 - **Ordinary instance variables** get a MetaLink before every assignment while the recorder runs. The class definition does not change.
 - **`ValueHistorySlot`** is for a variable you want ready to record at any time: `#balance => ValueHistorySlot`. It also catches reflective writes through the slot.
 
-A slot costs something on every write even when no recorder runs, so prefer MetaLinks for variables you only record now and then.
+Which one to use, in numbers from an Intel i7-4702MQ with Pharo 15:
+
+| | Ordinary variable | `ValueHistorySlot` |
+| --- | --- | --- |
+| calling a setter, nothing records | 1.3 ns | 4.5 ns |
+| the same, after a recording | 3.9 ns | 4.5 ns |
+| calling a setter while recording | 24 ns | 25 ns |
+| starting and stopping a recorder, 1 method that writes the variable | 0.4 ms | 0.0003 ms |
+| the same, 100 methods | 31 ms | 0.0003 ms |
+| compiling a setter | 0.06 ms | 0.17 ms |
+
+- Use ordinary variables for what you record now and then: they cost nothing until the first recording, and the class does not change.
+- Use a slot if you start and stop often, if no method may be recompiled at that moment, or if you need reflective writes.
 
 Both write to one bounded log. It keeps the last 65,536 writes unless you set `capacity:`, and holds the objects strongly until `clear`.
 

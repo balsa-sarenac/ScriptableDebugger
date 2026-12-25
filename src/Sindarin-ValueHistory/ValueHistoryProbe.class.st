@@ -1,7 +1,7 @@
 "
 I catch the writes to one instance variable and add them to the log.
 
-For an ordinary instance variable I install a MetaLink before every assignment to it, in its class and all subclasses. The link calls the log directly. For a ValueHistorySlot I attach to the slot, which calls me on every write.
+For an ordinary instance variable I install a MetaLink before every assignment to it, in its class and all subclasses. The link calls the log directly. For a ValueHistorySlot I attach to the slot, and the methods that write it call the log too.
 
 The call comes just before the store, so the old value can still be read. A write that then fails, because the object is read-only, is recorded too.
 "
@@ -44,7 +44,7 @@ ValueHistoryProbe >> install [
 
 	(slot isKindOf: ValueHistorySlot) ifTrue: [ ^ slot attach: self ].
 	link := MetaLink new
-		        metaObject: log;
+		        metaObject: self target;
 		        selector: #add:field:old:new:site:;
 		        arguments: {
 			        #object.
@@ -77,21 +77,17 @@ ValueHistoryProbe >> slot [
 	^ slot
 ]
 
+{ #category : 'accessing' }
+ValueHistoryProbe >> target [
+	"What gets each write, with the message #add:field:old:new:site:"
+
+	^ log
+]
+
 { #category : 'installing' }
 ValueHistoryProbe >> uninstall [
 
 	(slot isKindOf: ValueHistorySlot) ifTrue: [ ^ slot detach: self ].
 	link ifNotNil: [ link uninstall ].
 	link := nil
-]
-
-{ #category : 'recording' }
-ValueHistoryProbe >> write: aValue to: anObject site: aSite [
-
-	log
-		add: anObject
-		field: slot name
-		old: (slot read: anObject)
-		new: aValue
-		site: aSite
 ]
