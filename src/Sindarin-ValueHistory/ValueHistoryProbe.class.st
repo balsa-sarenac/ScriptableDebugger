@@ -1,7 +1,7 @@
 "
 I catch the writes to one instance variable and add them to the log.
 
-For an ordinary instance variable I install a MetaLink before every assignment to it, in its class and all subclasses. The link calls the log directly. For a ValueHistorySlot I attach to the slot, and the methods that write it call the log too.
+For an ordinary instance variable I install a MetaLink before every assignment to it, in its class and all subclasses. The link calls the log, or the content tracker, directly. For a ValueHistorySlot I attach to the slot, and the methods that write it do the same.
 
 The call comes just before the store, so the old value can still be read. A write that then fails, because the object is read-only, is recorded too.
 "
@@ -11,7 +11,8 @@ Class {
 	#instVars : [
 		'slot',
 		'log',
-		'link'
+		'link',
+		'contents'
 	],
 	#category : 'Sindarin-ValueHistory',
 	#package : 'Sindarin-ValueHistory'
@@ -31,6 +32,12 @@ ValueHistoryProbe class >> on: aSlot log: aLog [
 	^ self new setSlot: aSlot log: aLog
 ]
 
+{ #category : 'accessing' }
+ValueHistoryProbe >> contents: aContentTracker [
+
+	contents := aContentTracker
+]
+
 { #category : 'testing' }
 ValueHistoryProbe >> covers: anObject field: aSymbol [
 
@@ -40,7 +47,7 @@ ValueHistoryProbe >> covers: anObject field: aSymbol [
 
 { #category : 'installing' }
 ValueHistoryProbe >> install [
-	"The link calls the log itself, with as few sends as possible. The old value is read by a variable node, which compiles to one bytecode."
+	"The link calls the log itself, or the content tracker, with as few sends as possible. The old value is read by a variable node, which compiles to one bytecode."
 
 	(slot isKindOf: ValueHistorySlot) ifTrue: [ ^ slot attach: self ].
 	link := MetaLink new
@@ -79,9 +86,18 @@ ValueHistoryProbe >> slot [
 
 { #category : 'accessing' }
 ValueHistoryProbe >> target [
-	"What gets each write, with the message #add:field:old:new:site:"
+	"What gets each write, with the message #add:field:old:new:site:. The content tracker passes it on to the log."
 
-	^ log
+	^ contents ifNil: [ log ]
+]
+
+{ #category : 'installing' }
+ValueHistoryProbe >> trackExistingContents [
+	"Track what the field holds now in every instance"
+
+	({ slot owningClass } , slot owningClass allSubclasses) do: [ :class |
+		class allInstances do: [ :each |
+			contents track: (slot read: each) ] ]
 ]
 
 { #category : 'installing' }

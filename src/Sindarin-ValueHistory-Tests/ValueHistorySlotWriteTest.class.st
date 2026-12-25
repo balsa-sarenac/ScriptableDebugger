@@ -165,6 +165,45 @@ ValueHistorySlotWriteTest >> testAssignmentsInExpressions [
 ]
 
 { #category : 'tests' }
+ValueHistorySlotWriteTest >> testContentsOfACollection [
+	"Changes inside a collection that the slot held before the start, and inside ones it got from an assignment and from a reflective write"
+
+	| first second third object |
+	slotClass compile: 'add: x a add: x'.
+	first := OrderedCollection with: 0.
+	second := OrderedCollection new.
+	third := OrderedCollection new.
+	object := slotClass new.
+	object perform: #a: with: first.
+	recorder recordContents.
+	recorder recordDuring: [
+		object perform: #add: with: 1.
+		object perform: #a: with: second.
+		object perform: #add: with: 2.
+		(slotClass slotNamed: #a) write: third to: object.
+		object perform: #add: with: 3.
+		first add: 4 ].
+	object perform: #add: with: 5.
+	self
+		assert:
+			((recorder historyOf: object field: #a) contentChanges collect: [
+				 :each | each operation printString ])
+		equals:
+			#( 'add: 1 (size 1 -> 2)' 'add: 2 (size 0 -> 1)'
+			   'add: 3 (size 0 -> 1)' ).
+	self
+		assert: (recorder historyOf: object field: #a) writes size
+		equals: 2.
+	self assert: (recorder historyOf: object field: #a) isComplete.
+	self assert: { first. second. third } equals: {
+			(OrderedCollection with: 0 with: 1 with: 4).
+			(OrderedCollection with: 2).
+			(OrderedCollection with: 3 with: 5) }.
+	self deny: ({ first. second. third } anySatisfy: [ :each |
+			 each isReadOnlyObject ])
+]
+
+{ #category : 'tests' }
 ValueHistorySlotWriteTest >> testCopiedSlotDoesNotRecord [
 
 	| copy object |

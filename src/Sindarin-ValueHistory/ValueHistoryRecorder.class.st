@@ -11,7 +11,7 @@ Scope: #recordClass: covers the instance variables that a class declares itself,
 I keep the last 65536 writes, or the number given to #capacity:. My log holds the objects strongly, until #clear. Always #stop me, or use #recordDuring:, because the instrumentation stays installed otherwise.
 
 What I do not see:
-- changes inside a value, such as adding to a collection that a field holds: only assignments are recorded;
+- changes inside a value: with #recordContents I see those inside the common collections, see ValueHistoryContentTracker;
 - writes with #instVarAt:put:, #become: or primitives;
 - anything after the class is redefined while I record (then #isComplete is false);
 - variables with special slots, which #skippedSlots lists.
@@ -24,7 +24,8 @@ Class {
 		'slots',
 		'skippedSlots',
 		'probes',
-		'isRecording'
+		'isRecording',
+		'contents'
 	],
 	#category : 'Sindarin-ValueHistory',
 	#package : 'Sindarin-ValueHistory'
@@ -68,7 +69,7 @@ ValueHistoryRecorder >> historyOf: anObject [
 		            each covers: anObject field: each slot name ].
 	covering ifEmpty: [
 		^ self error: 'No field of ' , anObject class name , ' was recorded' ].
-	^ self historyOf: anObject field: nil probes: covering
+	^ self historyOf: anObject field: nil probes: covering asArray
 ]
 
 { #category : 'queries' }
@@ -88,12 +89,34 @@ ValueHistoryRecorder >> historyOf: anObject field: aName [
 { #category : 'private' }
 ValueHistoryRecorder >> historyOf: anObject field: aSymbol probes: covering [
 
+	| writes changes complete |
+	writes := OrderedCollection new.
+	changes := OrderedCollection new.
+	complete := log droppedCount = 0.
+	covering do: [ :probe |
+		| fieldWrites first |
+		probe isStale ifTrue: [ complete := false ].
+		fieldWrites := log writesTo: anObject field: probe slot name.
+		writes addAll: fieldWrites.
+		contents ifNotNil: [
+			first := fieldWrites
+				         ifEmpty: [ anObject instVarNamed: probe slot name ]
+				         ifNotEmpty: [ fieldWrites first oldValue ].
+			changes addAll: (log
+					 contentChangesFor: anObject
+					 field: probe slot name
+					 holding: first).
+			((contents canMiss: first) or: [
+				 fieldWrites anySatisfy: [ :each |
+					 contents canMiss: each newValue ] ]) ifTrue: [
+				complete := false ] ] ].
 	^ ValueHistory
 		  object: anObject
 		  field: aSymbol
-		  writes: (log writesTo: anObject field: aSymbol)
-		  isComplete: (log droppedCount = 0 and: [
-				   covering noneSatisfy: [ :each | each isStale ] ])
+		  writes:
+		  (writes asArray sorted: [ :a :b | a sequence < b sequence ])
+		  contentChanges: changes asArray
+		  isComplete: complete
 ]
 
 { #category : 'initialization' }
@@ -126,6 +149,14 @@ ValueHistoryRecorder >> recordClass: aClass [
 				(ValueHistoryProbe canRecord: slot)
 					ifTrue: [ slots add: slot ]
 					ifFalse: [ skippedSlots add: slot ] ] ]
+]
+
+{ #category : 'recording' }
+ValueHistoryRecorder >> recordContents [
+	"Also record changes inside the collections that the recorded fields hold. Each such change costs a few microseconds, see ValueHistoryContentTracker."
+
+	self checkNotRecording.
+	contents ifNil: [ contents := ValueHistoryContentTracker new ]
 ]
 
 { #category : 'recording' }
@@ -163,15 +194,23 @@ ValueHistoryRecorder >> start [
 
 	self checkNotRecording.
 	probes := slots asArray collect: [ :each |
-		          ValueHistoryProbe on: each log: log ].
+		          (ValueHistoryProbe on: each log: log)
+			          contents: contents;
+			          yourself ].
 	isRecording := true.
-	[ probes do: [ :each | each install ] ] ifCurtailed: [ self stop ]
+	[
+	contents ifNotNil: [ contents startWithLog: log ].
+	probes do: [ :each | each install ].
+	contents ifNotNil: [
+		probes do: [ :each | each trackExistingContents ] ] ] ifCurtailed: [
+		self stop ]
 ]
 
 { #category : 'recording' }
 ValueHistoryRecorder >> stop [
 	"Remove the instrumentation. The recorded writes stay available."
 
-	probes do: [ :each | each uninstall ].
-	isRecording := false
+	[ probes do: [ :each | each uninstall ] ] ensure: [
+		contents ifNotNil: [ contents stop ].
+		isRecording := false ]
 ]

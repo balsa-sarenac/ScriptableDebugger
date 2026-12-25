@@ -1,5 +1,5 @@
 "
-I say where in the code a write is: the method, the line, and the text of the assignment.
+I say where in the code a write is: the method, the line, and the text of the assignment or message.
 "
 Class {
 	#name : 'ValueHistoryWriteSite',
@@ -15,9 +15,9 @@ Class {
 }
 
 { #category : 'instance creation' }
-ValueHistoryWriteSite class >> fromNode: anAssignmentNode [
+ValueHistoryWriteSite class >> fromNode: aNode [
 
-	^ self new initializeFromNode: anAssignmentNode
+	^ self new initializeFromNode: aNode
 ]
 
 { #category : 'converting' }
@@ -27,16 +27,16 @@ ValueHistoryWriteSite >> asValueHistoryWriteSite [
 ]
 
 { #category : 'initialization' }
-ValueHistoryWriteSite >> initializeFromNode: anAssignmentNode [
+ValueHistoryWriteSite >> initializeFromNode: aNode [
 
 	| methodNode source |
-	methodNode := anAssignmentNode methodNode.
+	methodNode := aNode methodNode.
 	methodClass := methodNode methodClass.
 	selector := methodNode selector.
 	source := methodNode source.
 	line := source ifNotNil: [
-		        (source first: anAssignmentNode start) lineCount ].
-	sourceCode := anAssignmentNode sourceCode
+		        (source first: aNode start) lineCount ].
+	sourceCode := aNode sourceCode
 ]
 
 { #category : 'accessing' }

@@ -46,6 +46,18 @@ ValueHistoryLog >> add: anObject field: aSymbol old: oldValue new: newValue site
 		site: aSite
 ]
 
+{ #category : 'recording' }
+ValueHistoryLog >> addContentChange: anOperation of: aCollection calledFrom: aCompiledCode pc: anInteger [
+	"Such an entry has no field. The operation, or an array that describes it, is in the place of the old value, and the pc in that of the new one."
+
+	self
+		add: aCollection
+		field: nil
+		old: anOperation
+		new: anInteger
+		site: aCompiledCode
+]
+
 { #category : 'accessing' }
 ValueHistoryLog >> capacity [
 
@@ -59,6 +71,25 @@ ValueHistoryLog >> clear [
 	ring := ValueHistoryLogEntry ringOf: capacity.
 	count := 0.
 	entry := ring
+]
+
+{ #category : 'queries' }
+ValueHistoryLog >> contentChangesFor: anObject field: aSymbol holding: aValue [
+	"The changes inside each collection while it was the value of the field. The field held aValue before the first kept write to it."
+
+	| held changes |
+	held := aValue.
+	changes := OrderedCollection new.
+	self entriesDo: [ :sequence :object :field :old :new :site |
+		(object == anObject and: [ field == aSymbol ]) ifTrue: [ held := new ].
+		(field isNil and: [ object == held ]) ifTrue: [
+			changes add: (ValueHistoryContentChange
+					 sequence: sequence
+					 field: aSymbol
+					 operation: (ValueHistoryOperation from: old)
+					 site: (site ifNotNil: [
+							  ValueHistoryCallSite code: site pc: new ])) ] ].
+	^ changes asArray
 ]
 
 { #category : 'accessing' }
@@ -104,13 +135,12 @@ ValueHistoryLog >> initializeCapacity: anInteger [
 
 { #category : 'queries' }
 ValueHistoryLog >> writesTo: anObject field: aSymbol [
-	"The kept writes, oldest first. A nil field means all fields."
+	"The kept writes, oldest first"
 
 	| writes |
 	writes := OrderedCollection new.
 	self entriesDo: [ :sequence :object :field :old :new :site |
-		(object == anObject and: [
-			 aSymbol isNil or: [ field == aSymbol ] ]) ifTrue: [
+		(object == anObject and: [ field == aSymbol ]) ifTrue: [
 			writes add: (ValueHistoryWrite
 					 sequence: sequence
 					 object: object
