@@ -1,0 +1,93 @@
+"
+I catch the writes to one instance variable and add them to the log.
+
+For an ordinary instance variable I install a MetaLink before every assignment to it, in its class and all subclasses. The link calls the log directly. For a ValueHistorySlot I attach to the slot, and the methods that write it call the log too.
+
+The call comes just before the store, so the old value can still be read. A write that then fails, because the object is read-only, is recorded too.
+"
+Class {
+	#name : 'ValueHistoryProbe',
+	#superclass : 'Object',
+	#instVars : [
+		'slot',
+		'log',
+		'link'
+	],
+	#category : 'Sindarin-ValueHistory',
+	#package : 'Sindarin-ValueHistory'
+}
+
+{ #category : 'testing' }
+ValueHistoryProbe class >> canRecord: aSlot [
+	"Other special slots may have no readable value before their first write"
+
+	^ aSlot class == InstanceVariableSlot or: [
+		  aSlot isKindOf: ValueHistorySlot ]
+]
+
+{ #category : 'instance creation' }
+ValueHistoryProbe class >> on: aSlot log: aLog [
+
+	^ self new setSlot: aSlot log: aLog
+]
+
+{ #category : 'testing' }
+ValueHistoryProbe >> covers: anObject field: aSymbol [
+
+	^ slot name == aSymbol and: [
+		  anObject class includesBehavior: slot owningClass ]
+]
+
+{ #category : 'installing' }
+ValueHistoryProbe >> install [
+	"The link calls the log itself, with as few sends as possible. The old value is read by a variable node, which compiles to one bytecode."
+
+	(slot isKindOf: ValueHistorySlot) ifTrue: [ ^ slot attach: self ].
+	link := MetaLink new
+		        metaObject: self target;
+		        selector: #add:field:old:new:site:;
+		        arguments: {
+			        #object.
+			        (OCLiteralNode value: slot name).
+			        (OCVariableNode named: slot name).
+			        #newValue.
+			        #node };
+		        control: #before;
+		        yourself.
+	slot owningClass link: link toVariableNamed: slot name option: #write
+]
+
+{ #category : 'testing' }
+ValueHistoryProbe >> isStale [
+	"True once the class was redefined: its slots are replaced, and I no longer see the writes"
+
+	^ slot owningClass slots noneSatisfy: [ :each | each == slot ]
+]
+
+{ #category : 'initialization' }
+ValueHistoryProbe >> setSlot: aSlot log: aLog [
+
+	slot := aSlot.
+	log := aLog
+]
+
+{ #category : 'accessing' }
+ValueHistoryProbe >> slot [
+
+	^ slot
+]
+
+{ #category : 'accessing' }
+ValueHistoryProbe >> target [
+	"What gets each write, with the message #add:field:old:new:site:"
+
+	^ log
+]
+
+{ #category : 'installing' }
+ValueHistoryProbe >> uninstall [
+
+	(slot isKindOf: ValueHistorySlot) ifTrue: [ ^ slot detach: self ].
+	link ifNotNil: [ link uninstall ].
+	link := nil
+]
