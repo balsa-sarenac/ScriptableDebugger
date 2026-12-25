@@ -1,16 +1,18 @@
 "
-I keep the last writes in one preallocated array, so my memory is bounded. When I am full, a new write replaces the oldest one, and #droppedCount says how many were lost.
+I keep the last writes in a ring of preallocated entries, so my memory is bounded: 64 bytes for each. When I am full, a new write replaces the oldest one, and #droppedCount says how many were lost.
+
+Filling an entry that exists already costs less than half of storing the same values in one large array: an assignment to an instance variable needs no send and no check of an index. An entry made anew for each write would be as fast at first, but the garbage collector has to copy it later.
 
 I hold the written objects and values strongly and by reference: they are not copied, and they stay alive until they are replaced or I am cleared.
 
-#add:field:old:new:site: uses only inlined arithmetic and Array primitives. The VM does not switch processes inside it, so processes can write to me at the same time.
+Processes can write to me at the same time. The VM switches processes only at a message send or at a jump back, so #add:field:old:new:site: takes its number and its entry in one step. The entry keeps the number, so I can tell when it is not filled yet.
 "
 Class {
 	#name : 'ValueHistoryLog',
 	#superclass : 'Object',
 	#instVars : [
-		'buffer',
-		'mask',
+		'entry',
+		'capacity',
 		'count'
 	],
 	#category : 'Sindarin-ValueHistory',
@@ -24,12 +26,6 @@ ValueHistoryLog class >> capacity: anInteger [
 	^ self basicNew initializeCapacity: anInteger
 ]
 
-{ #category : 'private' }
-ValueHistoryLog class >> entrySize [
-
-	^ 5
-]
-
 { #category : 'instance creation' }
 ValueHistoryLog class >> new [
 
@@ -39,27 +35,30 @@ ValueHistoryLog class >> new [
 { #category : 'recording' }
 ValueHistoryLog >> add: anObject field: aSymbol old: oldValue new: newValue site: aSite [
 
-	| i |
-	i := (count bitAnd: mask) * 5.
 	count := count + 1.
-	buffer at: i + 1 put: anObject.
-	buffer at: i + 2 put: aSymbol.
-	buffer at: i + 3 put: oldValue.
-	buffer at: i + 4 put: newValue.
-	buffer at: i + 5 put: aSite
+	entry := entry next.
+	entry
+		sequence: count
+		object: anObject
+		field: aSymbol
+		old: oldValue
+		new: newValue
+		site: aSite
 ]
 
 { #category : 'accessing' }
 ValueHistoryLog >> capacity [
 
-	^ mask + 1
+	^ capacity
 ]
 
 { #category : 'recording' }
 ValueHistoryLog >> clear [
 
+	| ring |
+	ring := ValueHistoryLogEntry ringOf: capacity.
 	count := 0.
-	buffer := Array new: buffer size
+	entry := ring
 ]
 
 { #category : 'accessing' }
@@ -72,42 +71,52 @@ ValueHistoryLog >> count [
 { #category : 'accessing' }
 ValueHistoryLog >> droppedCount [
 
-	^ count - self capacity max: 0
+	^ count - capacity max: 0
+]
+
+{ #category : 'queries' }
+ValueHistoryLog >> entriesDo: aBlock [
+	"Evaluate aBlock with the sequence number and the five parts of each kept entry, oldest first. I read copies, because recording may go on meanwhile."
+
+	| last next copies |
+	last := count.
+	next := entry next.
+	copies := Array new: capacity.
+	1 to: capacity do: [ :i |
+		copies at: i put: next shallowCopy.
+		next := next next ].
+	copies do: [ :each |
+		(each sequence notNil and: [
+			 each sequence <= last and: [ each sequence > (last - capacity) ] ])
+			ifTrue: [ each evaluate: aBlock ] ]
 ]
 
 { #category : 'initialization' }
 ValueHistoryLog >> initializeCapacity: anInteger [
 
-	| capacity |
 	anInteger > 0 ifFalse: [
 		^ self error: 'The capacity must be positive' ].
 	capacity := 1.
 	[ capacity < anInteger ] whileTrue: [ capacity := capacity * 2 ].
 	self initialize.
-	mask := capacity - 1.
-	count := 0.
-	buffer := Array new: capacity * self class entrySize
+	self clear
 ]
 
 { #category : 'queries' }
 ValueHistoryLog >> writesTo: anObject field: aSymbol [
-	"The kept writes, oldest first. A nil field means all fields. I search a copy, because recording may go on meanwhile."
+	"The kept writes, oldest first. A nil field means all fields."
 
-	| snapshot last writes |
-	last := count.
-	snapshot := buffer shallowCopy.
+	| writes |
 	writes := OrderedCollection new.
-	(last - self capacity max: 0) to: last - 1 do: [ :sequence |
-		| i |
-		i := (sequence bitAnd: mask) * self class entrySize.
-		((snapshot at: i + 1) == anObject and: [
-			 aSymbol isNil or: [ (snapshot at: i + 2) == aSymbol ] ]) ifTrue: [
+	self entriesDo: [ :sequence :object :field :old :new :site |
+		(object == anObject and: [
+			 aSymbol isNil or: [ field == aSymbol ] ]) ifTrue: [
 			writes add: (ValueHistoryWrite
-					 sequence: sequence + 1
-					 object: anObject
-					 field: (snapshot at: i + 2)
-					 old: (snapshot at: i + 3)
-					 new: (snapshot at: i + 4)
-					 site: (snapshot at: i + 5)) ] ].
+					 sequence: sequence
+					 object: object
+					 field: field
+					 old: old
+					 new: new
+					 site: site) ] ].
 	^ writes asArray
 ]
